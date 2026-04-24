@@ -47,6 +47,13 @@ if not exist "%ZIP_NAME%" (
     exit /b 1
 )
 
+if exist "eula.txt" (
+    echo 错误: 检测到 eula.txt，说明服务器已经完成过首次部署。
+    echo 请先修改 eula.txt 中的 eula=false 为 eula=true，然后直接运行 run.bat。
+    pause
+    exit /b 1
+)
+
 set "MANIFEST_TMP=%TEMP%\manifest_info_%RANDOM%.txt"
 set "MANIFEST_MC_VERSION="
 set "MANIFEST_LOADER_ID="
@@ -91,36 +98,42 @@ if defined MANIFEST_PACK_NAME if defined MANIFEST_PACK_VERSION if defined MANIFE
     set "MOTD=!MANIFEST_PACK_NAME! - !MANIFEST_PACK_VERSION! - !MANIFEST_PACK_AUTHOR! - autoDeploy"
 )
 
-if "%MOD_LOADER%"=="" (
+echo 解析后的加载器配置：MOD_LOADER=%MOD_LOADER%，MC_VERSION=%MC_VERSION%，LOADER_VERSION=%LOADER_VERSION%
+
+if not defined MOD_LOADER (
     echo 错误: 加载器配置为空。请在 manifest.json 或 project-config.txt 中提供 MOD_LOADER。
     pause
     exit /b 1
 )
-if "%LOADER_VERSION%"=="" (
+if not defined LOADER_VERSION (
     echo 错误: 加载器版本为空。请在 manifest.json 或 project-config.txt 中提供 LOADER_VERSION。
     pause
     exit /b 1
 )
 
 if /i "%MOD_LOADER%"=="forge" (
-    if "%MC_VERSION%"=="" (
+    if not defined MC_VERSION (
         echo 错误: 使用 forge 时，配置项 MC_VERSION 不能为空
         pause
         exit /b 1
     )
     set "INSTALL_COORD=%MC_VERSION%-%LOADER_VERSION%"
-    set "LOADER_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/%INSTALL_COORD%/forge-%INSTALL_COORD%-installer.jar"
-    set "LOADER_JAR=forge-%INSTALL_COORD%-installer.jar"
-    set "WIN_ARGS_PATH=libraries\net\minecraftforge\forge\%INSTALL_COORD%\win_args.txt"
 ) else if /i "%MOD_LOADER%"=="neoforge" (
     set "INSTALL_COORD=%LOADER_VERSION%"
-    set "LOADER_URL=https://maven.neoforged.net/releases/net/neoforged/neoforge/%INSTALL_COORD%/neoforge-%INSTALL_COORD%-installer.jar"
-    set "LOADER_JAR=neoforge-%INSTALL_COORD%-installer.jar"
-    set "WIN_ARGS_PATH=libraries\net\neoforged\neoforge\%INSTALL_COORD%\win_args.txt"
 ) else (
     echo 错误: MOD_LOADER 仅支持 forge 或 neoforge，当前值为 %MOD_LOADER%
     pause
     exit /b 1
+)
+
+if /i "%MOD_LOADER%"=="forge" (
+    set "LOADER_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/!INSTALL_COORD!/forge-!INSTALL_COORD!-installer.jar"
+    set "LOADER_JAR=forge-!INSTALL_COORD!-installer.jar"
+    set "WIN_ARGS_PATH=libraries\net\minecraftforge\forge\!INSTALL_COORD!\win_args.txt"
+) else (
+    set "LOADER_URL=https://maven.neoforged.net/releases/net/neoforged/neoforge/!INSTALL_COORD!/neoforge-!INSTALL_COORD!-installer.jar"
+    set "LOADER_JAR=neoforge-!INSTALL_COORD!-installer.jar"
+    set "WIN_ARGS_PATH=libraries\net\neoforged\neoforge\!INSTALL_COORD!\win_args.txt"
 )
 
 echo ========== 配置确认 ==========
@@ -157,6 +170,10 @@ if /i "%IMPORT_SP%"=="n" (
 ) else (
     echo 已确认导入 %SP_EXAMPLE%。
 )
+
+echo ========== 下载链接预览 ==========
+echo 安装包名: %LOADER_JAR%
+echo 完整下载链接: %LOADER_URL%
 
 set /p CONFIRM_INSTALL="最终确认是否继续安装？(y/N): "
 if /i not "%CONFIRM_INSTALL%"=="y" (
@@ -252,8 +269,8 @@ if "!DELETE_FILES!"=="" (
     echo 将禁用以下模组文件（追加 .disabled 后缀）：
     for %%f in (!DELETE_FILES!) do echo   %%f
     echo.
-    set /p CONFIRM="是否确认禁用？(y/N): "
-    if /i "!CONFIRM!"=="y" (
+    set /p CONFIRM="是否确认禁用？(Y/n): "
+    if /i not "!CONFIRM!"=="n" (
         echo 正在禁用...
         for %%f in (!DELETE_FILES!) do (
             if exist "%%~f.disabled" (
@@ -302,5 +319,5 @@ if exist "run.bat" (
 echo 服务器已退出，eula.txt 已生成。
 
 echo ========== 部署完成 ==========
-echo 请编辑 eula.txt 将 eula=false 改为 eula=true，然后运行 run.bat 启动服务器。
+echo 请编辑 eula.txt 将 eula=false 改为 eula=true，然后运行 run.bat。
 pause

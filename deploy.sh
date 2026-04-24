@@ -49,6 +49,12 @@ if [ ! -f "$ZIP_NAME" ]; then
     exit 1
 fi
 
+if [ -f "eula.txt" ]; then
+    echo "错误: 检测到 eula.txt，说明服务器已经完成过首次部署。"
+    echo "请先修改 eula.txt 中的 eula=false 为 eula=true，然后直接运行 ./run.sh。"
+    exit 1
+fi
+
 MANIFEST_MC_VERSION=""
 MANIFEST_LOADER_ID=""
 MANIFEST_PACK_VERSION=""
@@ -99,6 +105,8 @@ if [ -n "$MANIFEST_PACK_NAME" ] && [ -n "$MANIFEST_PACK_VERSION" ] && [ -n "$MAN
     MOTD="$MANIFEST_PACK_NAME - $MANIFEST_PACK_VERSION - $MANIFEST_PACK_AUTHOR - autoDeploy"
 fi
 
+echo "解析后的加载器配置: MOD_LOADER=$MOD_LOADER, MC_VERSION=$MC_VERSION, LOADER_VERSION=$LOADER_VERSION"
+
 if [ -z "$MOD_LOADER" ]; then
     echo "错误: 加载器配置为空。请在 manifest.json 或 project-config.txt 中提供 MOD_LOADER。"
     exit 1
@@ -124,6 +132,16 @@ elif [ "$MOD_LOADER" = "neoforge" ]; then
     UNIX_ARGS_PATH="libraries/net/neoforged/neoforge/$INSTALL_COORD/unix_args.txt"
 else
     echo "错误: MOD_LOADER 仅支持 forge 或 neoforge，当前值为 $MOD_LOADER"
+    exit 1
+fi
+
+if [ "$LOADER_JAR" = "forge--installer.jar" ]; then
+    echo "错误: Forge 安装坐标解析失败，请检查 manifest.json 或 project-config.txt 中的 MC_VERSION 和 LOADER_VERSION。"
+    exit 1
+fi
+
+if [ "$LOADER_JAR" = "neoforge--installer.jar" ]; then
+    echo "错误: NeoForge 安装坐标解析失败，请检查 manifest.json 或 project-config.txt 中的 LOADER_VERSION。"
     exit 1
 fi
 
@@ -161,6 +179,10 @@ if [[ "$IMPORT_SP" =~ ^[Nn]$ ]]; then
 else
     echo "已确认导入 $SP_EXAMPLE。"
 fi
+
+echo "========== 下载链接预览 =========="
+echo "安装包名: $LOADER_JAR"
+echo "完整下载链接: $LOADER_URL"
 
 read -p "最终确认是否继续安装？(y/N): " CONFIRM_INSTALL
 if [[ ! "$CONFIRM_INSTALL" =~ ^[Yy]$ ]]; then
@@ -218,8 +240,8 @@ else
         echo "  $file"
     done
     echo
-    read -p "是否确认禁用？(y/N): " CONFIRM
-    if [[ "$CONFIRM" =~ ^[Yy]$ ]]; then
+    read -p "是否确认禁用？(Y/n): " CONFIRM
+    if [[ ! "$CONFIRM" =~ ^[Nn]$ ]]; then
         echo "正在禁用..."
         for file in "${DELETE_FILES[@]}"; do
             if [ -e "$file.disabled" ]; then
@@ -261,4 +283,4 @@ else
 fi
 echo "服务器已退出，eula.txt 已生成。"
 echo -e "${GREEN}========== 部署完成 ==========${NC}"
-echo "请编辑 eula.txt 将 eula=false 改为 eula=true，然后运行 ./run.sh 启动服务器。"
+echo "请编辑 eula.txt 将 eula=false 改为 eula=true，然后运行 ./run.sh。"
