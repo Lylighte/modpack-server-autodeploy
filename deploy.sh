@@ -141,11 +141,31 @@ if [[ ! "$CONFIRM_LOADER" =~ ^[Yy]$ ]]; then
 fi
 
 SP_EXAMPLE="server.properties.example"
-IMPORT_SP="n"
+IMPORT_SP="y"
 if [ -f "$SP_EXAMPLE" ]; then
-    read -p "检测到 $SP_EXAMPLE，是否导入为 server.properties？(y/N): " IMPORT_SP
+    echo "========== server.properties 导入确认 =========="
+    echo "待导入的 properties 条目:"
+    awk 'NF && $0 !~ /^#/' "$SP_EXAMPLE"
+    echo
+    read -p "是否导入以上条目？(Y/n): " IMPORT_SP_INPUT
+    if [[ "$IMPORT_SP_INPUT" =~ ^[Nn]$ ]]; then
+        IMPORT_SP="n"
+    fi
 else
     echo "未找到 $SP_EXAMPLE，将创建新的 server.properties。"
+    IMPORT_SP="n"
+fi
+
+if [[ "$IMPORT_SP" =~ ^[Nn]$ ]]; then
+    echo "已选择使用游戏默认 properties。"
+else
+    echo "已确认导入 $SP_EXAMPLE。"
+fi
+
+read -p "最终确认是否继续安装？(y/N): " CONFIRM_INSTALL
+if [[ ! "$CONFIRM_INSTALL" =~ ^[Yy]$ ]]; then
+    echo "已取消安装，脚本退出。"
+    exit 1
 fi
 
 # 颜色输出

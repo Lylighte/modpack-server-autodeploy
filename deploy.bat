@@ -138,11 +138,31 @@ if /i not "%CONFIRM_LOADER%"=="y" (
 )
 
 set "SP_EXAMPLE=server.properties.example"
-set "IMPORT_SP=n"
+set "IMPORT_SP=y"
 if exist "%SP_EXAMPLE%" (
-    set /p IMPORT_SP="检测到 %SP_EXAMPLE%，是否导入为 server.properties？(y/N): "
+    echo ========== server.properties 导入确认 ==========
+    echo 待导入的 properties 条目:
+    for /f "usebackq tokens=* delims=" %%L in ("%SP_EXAMPLE%") do (
+        if not "%%L"=="" if not "%%L:~0,1"=="#" echo   %%L
+    )
+    echo.
+    set /p IMPORT_SP="是否导入以上条目？(Y/n): "
 ) else (
     echo 未找到 %SP_EXAMPLE%，将创建新的 server.properties。
+    set "IMPORT_SP=n"
+)
+
+if /i "%IMPORT_SP%"=="n" (
+    echo 已选择使用游戏默认 properties。
+) else (
+    echo 已确认导入 %SP_EXAMPLE%。
+)
+
+set /p CONFIRM_INSTALL="最终确认是否继续安装？(y/N): "
+if /i not "%CONFIRM_INSTALL%"=="y" (
+    echo 已取消安装，脚本退出。
+    pause
+    exit /b 1
 )
 
 echo ========== 1. 解压客户端导入包 ==========

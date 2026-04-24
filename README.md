@@ -1,6 +1,8 @@
 # modpack-server-autodeploy
 
-这是一个最小化管理的自动部署仓库。最初用于没提供服务端部署的整合包，如 CY3。
+这是一个最小化管理的自动部署仓库。最初用于没提供服务端部署，而且客户端**有完整二进制文件和配置文件**的整合包。
+
+很显然，这类整合包不符合“不得二次分发”的要求，所以项目不提供任何下载内容。用户需要自行准备客户端包并放置在仓库根目录。脚本会从客户端全量包中提取模组和配置，并部署到服务端。
 
 ## 仓库范围
 仓库核心仅包含两个部署脚本：
@@ -8,13 +10,14 @@
 - deploy.sh
 另外包含配置：
 - project-config.txt
+- server.properties.example
 
 其余整合包运行产物、下载内容、解压内容和本地环境文件默认由 Git 忽略。
 
 ## 使用前准备
 1. 请先自行导入客户端包（zip 文件）到仓库根目录。
-2. 默认包名为 client-import-package.zip。
-3. 如果你的文件名不同，请将你的包重命名为 client-import-package.zip，或修改 project-config.txt 里的 ZIP_NAME。
+2. 默认包名为 client-import.zip。
+3. 如果你的文件名不同，请将你的包重命名为 client-import.zip，或修改 project-config.txt 里的 ZIP_NAME。
 4. 客户端模组检测规则位于 project-config.txt 中的 CLIENT_MOD_PATTERN，可按需新增或删除。
 5. 若后续切换加载器，请在 project-config.txt 调整 MOD_LOADER（forge 或 neoforge）以及对应版本字段。
 6. 可在项目根目录维护 server.properties.example，脚本会询问是否导入该模板。
@@ -25,9 +28,20 @@
 - 先检查客户端包是否存在，再在解压前尝试读取包内 manifest.json 并应用加载器配置。
 - 若未检测到可用 manifest 加载器配置，则回退使用 project-config.txt 中的加载器配置；若最终加载器配置为空则退出。
 - 将纯客户端模组从 .jar 重命名为 .jar.disabled（禁用而非删除）。
-- 询问是否导入 server.properties.example，并无论是否导入都生成 server.properties。
+- 在解压前展示 server.properties.example 的待导入条目，并询问是否导入（Y/n）。
+- 在解压前进行最终安装确认（y 继续，N 退出脚本）。
+- 无论是否导入都生成 server.properties。
 - 最终强制写入 motd（manifest 生成优先，否则使用 MOTD_DEFAULT）。
 - 首次启动生成 eula.txt。
+
+## 交互流程
+1. 展示加载器配置并确认是否继续解压（y/N）。
+2. 展示 server.properties.example 的可导入条目并询问：
+	- Y（或直接回车）：导入模板
+	- n：不导入，使用游戏默认 properties
+3. 最终确认是否继续安装：
+	- y：继续执行部署
+	- N（或直接回车）：退出脚本
 
 ## 运行方式
 ### Windows
