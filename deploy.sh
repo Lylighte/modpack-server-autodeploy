@@ -12,6 +12,7 @@ ZIP_NAME=""
 MOD_LOADER=""
 MC_VERSION=""
 LOADER_VERSION=""
+MOTD_DEFAULT="AutoDeploy"
 PATTERNS=()
 
 while IFS= read -r line || [ -n "$line" ]; do
@@ -28,6 +29,7 @@ while IFS= read -r line || [ -n "$line" ]; do
         MOD_LOADER) MOD_LOADER="$value" ;;
         MC_VERSION) MC_VERSION="$value" ;;
         LOADER_VERSION) LOADER_VERSION="$value" ;;
+        MOTD_DEFAULT) MOTD_DEFAULT="$value" ;;
         CLIENT_MOD_PATTERN) PATTERNS+=("$value") ;;
     esac
 done < "$CONFIG_FILE"
@@ -54,7 +56,7 @@ MANIFEST_PACK_NAME=""
 MANIFEST_PACK_AUTHOR=""
 MANIFEST_MOD_LOADER=""
 MANIFEST_LOADER_VERSION=""
-MOTD="Chapter of Yuusha 3 - AutoDeploy"
+MOTD="$MOTD_DEFAULT"
 
 if unzip -Z1 "$ZIP_NAME" 2>/dev/null | grep -qx "manifest.json"; then
     if command -v python3 >/dev/null 2>&1; then
@@ -138,6 +140,14 @@ if [[ ! "$CONFIRM_LOADER" =~ ^[Yy]$ ]]; then
     exit 1
 fi
 
+SP_EXAMPLE="server.properties.example"
+IMPORT_SP="n"
+if [ -f "$SP_EXAMPLE" ]; then
+    read -p "检测到 $SP_EXAMPLE，是否导入为 server.properties？(y/N): " IMPORT_SP
+else
+    echo "未找到 $SP_EXAMPLE，将创建新的 server.properties。"
+fi
+
 # 颜色输出
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -209,11 +219,14 @@ fi
 cd ..
 
 echo -e "${GREEN}========== 4. 写入 server.properties ==========${NC}"
-cat > server.properties <<EOF
-server-port=25565
-online-mode=false
-motd=$MOTD
-EOF
+if [[ "$IMPORT_SP" =~ ^[Yy]$ ]]; then
+    cp -f "$SP_EXAMPLE" server.properties
+else
+    : > server.properties
+fi
+
+awk -v motd="$MOTD" 'BEGIN { done=0 } { if (!done && $0 ~ /^[[:space:]]*motd=/) { print "motd=" motd; done=1 } else { print } } END { if (!done) print "motd=" motd }' server.properties > server.properties.tmp
+mv server.properties.tmp server.properties
 echo "server.properties 已创建。"
 
 echo -e "${GREEN}========== 5. 首次启动生成 eula.txt ==========${NC}"

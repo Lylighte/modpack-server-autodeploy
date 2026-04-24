@@ -1,0 +1,5 @@
+# 复制为 server.properties 的示例模板
+# 脚本会强制写入最终 motd（manifest 优先，否则使用 MOTD_DEFAULT）
+server-port=25565
+online-mode=false
+level-seed=

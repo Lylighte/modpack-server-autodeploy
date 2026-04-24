@@ -16,6 +16,9 @@ MC_VERSION=
 # neoforge: 填完整 neoforge 版本号，例如 21.1.228
 LOADER_VERSION=
 
+# 默认 motd（当 manifest 未提供 name/version/author 时使用）
+MOTD_DEFAULT=AutoDeploy
+
 # 客户端模组禁用规则（支持通配符，可重复多行）
 CLIENT_MOD_PATTERN=oculus*.jar
 CLIENT_MOD_PATTERN=NekosEnchantedBooks*.jar

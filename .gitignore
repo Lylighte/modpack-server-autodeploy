@@ -8,6 +8,7 @@
 !deploy.bat
 !deploy.sh
 !project-config.txt
+!server.properties.example
 
 # Keep repository documentation
 !README.md

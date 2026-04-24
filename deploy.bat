@@ -13,6 +13,7 @@ set "ZIP_NAME="
 set "MOD_LOADER="
 set "MC_VERSION="
 set "LOADER_VERSION="
+set "MOTD_DEFAULT=AutoDeploy"
 set "PATTERNS="
 
 for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%CONFIG_FILE%") do (
@@ -23,6 +24,7 @@ for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%CONFIG_FILE%") do (
         if /i "!CFG_KEY!"=="MOD_LOADER" set "MOD_LOADER=!CFG_VAL!"
         if /i "!CFG_KEY!"=="MC_VERSION" set "MC_VERSION=!CFG_VAL!"
         if /i "!CFG_KEY!"=="LOADER_VERSION" set "LOADER_VERSION=!CFG_VAL!"
+        if /i "!CFG_KEY!"=="MOTD_DEFAULT" set "MOTD_DEFAULT=!CFG_VAL!"
         if /i "!CFG_KEY!"=="CLIENT_MOD_PATTERN" set "PATTERNS=!PATTERNS! !CFG_VAL!"
     )
 )
@@ -53,7 +55,7 @@ set "MANIFEST_PACK_NAME="
 set "MANIFEST_PACK_AUTHOR="
 set "MANIFEST_MOD_LOADER="
 set "MANIFEST_LOADER_VERSION="
-set "MOTD=Chapter of Yuusha 3 - AutoDeploy"
+set "MOTD=%MOTD_DEFAULT%"
 
 powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip=[IO.Path]::GetFullPath('%ZIP_NAME%'); if (-not (Test-Path $zip)) { exit 0 }; $a=[IO.Compression.ZipFile]::OpenRead($zip); $entry=$null; foreach ($e in $a.Entries) { if ($e.FullName -ieq 'manifest.json') { $entry=$e; break } }; if ($entry -ne $null) { $sr=New-Object IO.StreamReader($entry.Open()); $json=$sr.ReadToEnd(); $sr.Close(); $m=ConvertFrom-Json -InputObject $json; $loader=''; if ($m.minecraft -and $m.minecraft.modLoaders) { foreach ($ml in $m.minecraft.modLoaders) { if ($ml.primary -eq $true -and -not $loader) { $loader=$ml.id } }; if (-not $loader) { $loader=$m.minecraft.modLoaders[0].id } }; if ($m.minecraft -and $m.minecraft.version) { Write-Output ('MC_VERSION=' + $m.minecraft.version) }; if ($loader) { Write-Output ('LOADER_ID=' + $loader) }; if ($m.version) { Write-Output ('PACK_VERSION=' + $m.version) }; if ($m.name) { Write-Output ('PACK_NAME=' + $m.name) }; if ($m.author) { Write-Output ('PACK_AUTHOR=' + $m.author) } }; $a.Dispose()" > "!MANIFEST_TMP!" 2>nul
 
@@ -133,6 +135,14 @@ if /i not "%CONFIRM_LOADER%"=="y" (
     echo 已取消，脚本退出。
     pause
     exit /b 1
+)
+
+set "SP_EXAMPLE=server.properties.example"
+set "IMPORT_SP=n"
+if exist "%SP_EXAMPLE%" (
+    set /p IMPORT_SP="检测到 %SP_EXAMPLE%，是否导入为 server.properties？(y/N): "
+) else (
+    echo 未找到 %SP_EXAMPLE%，将创建新的 server.properties。
 )
 
 echo ========== 1. 解压客户端导入包 ==========
@@ -244,12 +254,18 @@ if "!DELETE_FILES!"=="" (
 cd ..
 
 echo ========== 4. 写入 server.properties ==========
-(
-echo server-port=25565
-echo online-mode=false
-echo motd=!MOTD!
-echo level-seed=
-) > server.properties
+if /i "%IMPORT_SP%"=="y" (
+    copy /Y "%SP_EXAMPLE%" "server.properties" >nul
+    if errorlevel 1 (
+        echo 导入 %SP_EXAMPLE% 失败。
+        pause
+        exit /b 1
+    )
+) else (
+    type nul > server.properties
+)
+
+powershell -NoProfile -Command "$path='server.properties'; $motd=$env:MOTD; $lines=@(); if (Test-Path $path) { $lines=Get-Content -Path $path }; $done=$false; for ($i=0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\s*motd=') { $lines[$i]='motd=' + $motd; $done=$true; break } }; if (-not $done) { $lines += ('motd=' + $motd) }; Set-Content -Path $path -Value $lines -Encoding ASCII"
 echo server.properties 已创建。
 
 echo ========== 5. 首次启动生成 eula.txt ==========
