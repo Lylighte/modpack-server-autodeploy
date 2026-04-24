@@ -1,0 +1,12 @@
+# Ignore everything by default
+*
+
+# Keep Git metadata and this ignore file
+!.gitignore
+
+# Keep core deploy scripts
+!deploy.bat
+!deploy.sh
+
+# Keep repository documentation
+!README.md
