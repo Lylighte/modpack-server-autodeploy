@@ -32,18 +32,70 @@ if "%ZIP_NAME%"=="" (
     pause
     exit /b 1
 )
+if "%PATTERNS%"=="" (
+    echo 错误: 至少需要一个 CLIENT_MOD_PATTERN
+    pause
+    exit /b 1
+)
+
+if not exist "%ZIP_NAME%" (
+    echo 错误: 找不到客户端包 %ZIP_NAME%
+    echo 请先将客户端导入包放到当前目录，并确保文件名与 ZIP_NAME 一致。
+    pause
+    exit /b 1
+)
+
+set "MANIFEST_TMP=%TEMP%\manifest_info_%RANDOM%.txt"
+set "MANIFEST_MC_VERSION="
+set "MANIFEST_LOADER_ID="
+set "MANIFEST_PACK_VERSION="
+set "MANIFEST_PACK_NAME="
+set "MANIFEST_PACK_AUTHOR="
+set "MANIFEST_MOD_LOADER="
+set "MANIFEST_LOADER_VERSION="
+set "MOTD=Chapter of Yuusha 3 - AutoDeploy"
+
+powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip=[IO.Path]::GetFullPath('%ZIP_NAME%'); if (-not (Test-Path $zip)) { exit 0 }; $a=[IO.Compression.ZipFile]::OpenRead($zip); $entry=$null; foreach ($e in $a.Entries) { if ($e.FullName -ieq 'manifest.json') { $entry=$e; break } }; if ($entry -ne $null) { $sr=New-Object IO.StreamReader($entry.Open()); $json=$sr.ReadToEnd(); $sr.Close(); $m=ConvertFrom-Json -InputObject $json; $loader=''; if ($m.minecraft -and $m.minecraft.modLoaders) { foreach ($ml in $m.minecraft.modLoaders) { if ($ml.primary -eq $true -and -not $loader) { $loader=$ml.id } }; if (-not $loader) { $loader=$m.minecraft.modLoaders[0].id } }; if ($m.minecraft -and $m.minecraft.version) { Write-Output ('MC_VERSION=' + $m.minecraft.version) }; if ($loader) { Write-Output ('LOADER_ID=' + $loader) }; if ($m.version) { Write-Output ('PACK_VERSION=' + $m.version) }; if ($m.name) { Write-Output ('PACK_NAME=' + $m.name) }; if ($m.author) { Write-Output ('PACK_AUTHOR=' + $m.author) } }; $a.Dispose()" > "!MANIFEST_TMP!" 2>nul
+
+for /f "usebackq tokens=1,* delims==" %%A in ("!MANIFEST_TMP!") do (
+    if /i "%%~A"=="MC_VERSION" set "MANIFEST_MC_VERSION=%%~B"
+    if /i "%%~A"=="LOADER_ID" set "MANIFEST_LOADER_ID=%%~B"
+    if /i "%%~A"=="PACK_VERSION" set "MANIFEST_PACK_VERSION=%%~B"
+    if /i "%%~A"=="PACK_NAME" set "MANIFEST_PACK_NAME=%%~B"
+    if /i "%%~A"=="PACK_AUTHOR" set "MANIFEST_PACK_AUTHOR=%%~B"
+)
+del /q "!MANIFEST_TMP!" >nul 2>&1
+
+if defined MANIFEST_LOADER_ID (
+    if /i "!MANIFEST_LOADER_ID:~0,6!"=="forge-" (
+        set "MANIFEST_MOD_LOADER=forge"
+        set "MANIFEST_LOADER_VERSION=!MANIFEST_LOADER_ID:~6!"
+    ) else if /i "!MANIFEST_LOADER_ID:~0,9!"=="neoforge-" (
+        set "MANIFEST_MOD_LOADER=neoforge"
+        set "MANIFEST_LOADER_VERSION=!MANIFEST_LOADER_ID:~9!"
+    )
+)
+
+if defined MANIFEST_MOD_LOADER (
+    set "MOD_LOADER=!MANIFEST_MOD_LOADER!"
+    if /i "!MOD_LOADER!"=="forge" if defined MANIFEST_MC_VERSION set "MC_VERSION=!MANIFEST_MC_VERSION!"
+    if defined MANIFEST_LOADER_VERSION set "LOADER_VERSION=!MANIFEST_LOADER_VERSION!"
+    echo 已从 manifest.json 应用加载器配置: !MANIFEST_LOADER_ID! ^(MC=!MANIFEST_MC_VERSION!, 包版本=!MANIFEST_PACK_VERSION!^)
+) else (
+    echo 未检测到可用 manifest 加载器配置，使用 project-config.txt 中定义的加载器配置。
+)
+
+if defined MANIFEST_PACK_NAME if defined MANIFEST_PACK_VERSION if defined MANIFEST_PACK_AUTHOR (
+    set "MOTD=!MANIFEST_PACK_NAME! - !MANIFEST_PACK_VERSION! - !MANIFEST_PACK_AUTHOR! - autoDeploy"
+)
+
 if "%MOD_LOADER%"=="" (
-    echo 错误: 配置项 MOD_LOADER 不能为空
+    echo 错误: 加载器配置为空。请在 manifest.json 或 project-config.txt 中提供 MOD_LOADER。
     pause
     exit /b 1
 )
 if "%LOADER_VERSION%"=="" (
-    echo 错误: 配置项 LOADER_VERSION 不能为空
-    pause
-    exit /b 1
-)
-if "%PATTERNS%"=="" (
-    echo 错误: 至少需要一个 CLIENT_MOD_PATTERN
+    echo 错误: 加载器版本为空。请在 manifest.json 或 project-config.txt 中提供 LOADER_VERSION。
     pause
     exit /b 1
 )
@@ -69,14 +121,21 @@ if /i "%MOD_LOADER%"=="forge" (
     exit /b 1
 )
 
-echo ========== 1. 解压客户端导入包 ==========
-if not exist "%ZIP_NAME%" (
-    echo 错误: 找不到文件 %ZIP_NAME%
-    echo 请先将客户端导入包放到当前目录，并确保文件名与 ZIP_NAME 一致。
+echo ========== 配置确认 ==========
+echo 当前加载器: %MOD_LOADER%
+if /i "%MOD_LOADER%"=="forge" (
+    echo Minecraft 版本: %MC_VERSION%
+)
+echo 加载器版本: %LOADER_VERSION%
+echo 客户端包: %ZIP_NAME%
+set /p CONFIRM_LOADER="确认以上加载器配置并继续解压？(y/N): "
+if /i not "%CONFIRM_LOADER%"=="y" (
+    echo 已取消，脚本退出。
     pause
     exit /b 1
 )
 
+echo ========== 1. 解压客户端导入包 ==========
 :: 尝试使用 7z 解压（速度更快）
 set "USE_7Z="
 where 7z >nul 2>&1
@@ -188,7 +247,7 @@ echo ========== 4. 写入 server.properties ==========
 (
 echo server-port=25565
 echo online-mode=false
-echo motd=Chapter of Yuusha 3 - AutoDeploy
+echo motd=!MOTD!
 echo level-seed=
 ) > server.properties
 echo server.properties 已创建。

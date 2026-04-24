@@ -32,12 +32,77 @@ while IFS= read -r line || [ -n "$line" ]; do
     esac
 done < "$CONFIG_FILE"
 
-if [ -z "$ZIP_NAME" ] || [ -z "$MOD_LOADER" ] || [ -z "$LOADER_VERSION" ]; then
-    echo "错误: project-config.txt 中 ZIP_NAME / MOD_LOADER / LOADER_VERSION 不能为空"
+if [ -z "$ZIP_NAME" ]; then
+    echo "错误: project-config.txt 中 ZIP_NAME 不能为空"
     exit 1
 fi
 if [ ${#PATTERNS[@]} -eq 0 ]; then
     echo "错误: 至少需要一个 CLIENT_MOD_PATTERN"
+    exit 1
+fi
+
+if [ ! -f "$ZIP_NAME" ]; then
+    echo "错误: 找不到客户端包 $ZIP_NAME"
+    echo "请先将客户端导入包放到当前目录，并确保文件名与 ZIP_NAME 一致。"
+    exit 1
+fi
+
+MANIFEST_MC_VERSION=""
+MANIFEST_LOADER_ID=""
+MANIFEST_PACK_VERSION=""
+MANIFEST_PACK_NAME=""
+MANIFEST_PACK_AUTHOR=""
+MANIFEST_MOD_LOADER=""
+MANIFEST_LOADER_VERSION=""
+MOTD="Chapter of Yuusha 3 - AutoDeploy"
+
+if unzip -Z1 "$ZIP_NAME" 2>/dev/null | grep -qx "manifest.json"; then
+    if command -v python3 >/dev/null 2>&1; then
+        while IFS='=' read -r key value; do
+            case "$key" in
+                MC_VERSION) MANIFEST_MC_VERSION="$value" ;;
+                LOADER_ID) MANIFEST_LOADER_ID="$value" ;;
+                PACK_VERSION) MANIFEST_PACK_VERSION="$value" ;;
+                PACK_NAME) MANIFEST_PACK_NAME="$value" ;;
+                PACK_AUTHOR) MANIFEST_PACK_AUTHOR="$value" ;;
+            esac
+        done < <(unzip -p "$ZIP_NAME" manifest.json 2>/dev/null | python3 -c 'import sys,json; m=json.load(sys.stdin); mc=(m.get("minecraft") or {}); loaders=mc.get("modLoaders") or []; primary=next((x.get("id", "") for x in loaders if x.get("primary")), ""); lid=primary or (loaders[0].get("id", "") if loaders else ""); print("MC_VERSION=" + str(mc.get("version", ""))); print("LOADER_ID=" + str(lid)); print("PACK_VERSION=" + str(m.get("version", ""))); print("PACK_NAME=" + str(m.get("name", ""))); print("PACK_AUTHOR=" + str(m.get("author", "")))')
+    else
+        echo "提示: 检测到 manifest.json，但未找到 python3，跳过自动解析。"
+    fi
+fi
+
+if [[ "$MANIFEST_LOADER_ID" == forge-* ]]; then
+    MANIFEST_MOD_LOADER="forge"
+    MANIFEST_LOADER_VERSION="${MANIFEST_LOADER_ID#forge-}"
+elif [[ "$MANIFEST_LOADER_ID" == neoforge-* ]]; then
+    MANIFEST_MOD_LOADER="neoforge"
+    MANIFEST_LOADER_VERSION="${MANIFEST_LOADER_ID#neoforge-}"
+fi
+
+if [ -n "$MANIFEST_MOD_LOADER" ]; then
+    MOD_LOADER="$MANIFEST_MOD_LOADER"
+    if [ "$MOD_LOADER" = "forge" ] && [ -n "$MANIFEST_MC_VERSION" ]; then
+        MC_VERSION="$MANIFEST_MC_VERSION"
+    fi
+    if [ -n "$MANIFEST_LOADER_VERSION" ]; then
+        LOADER_VERSION="$MANIFEST_LOADER_VERSION"
+    fi
+    echo "已从 manifest.json 应用加载器配置: $MANIFEST_LOADER_ID (MC=$MANIFEST_MC_VERSION, 包版本=$MANIFEST_PACK_VERSION)"
+else
+    echo "未检测到可用 manifest 加载器配置，使用 project-config.txt 中定义的加载器配置。"
+fi
+
+if [ -n "$MANIFEST_PACK_NAME" ] && [ -n "$MANIFEST_PACK_VERSION" ] && [ -n "$MANIFEST_PACK_AUTHOR" ]; then
+    MOTD="$MANIFEST_PACK_NAME - $MANIFEST_PACK_VERSION - $MANIFEST_PACK_AUTHOR - autoDeploy"
+fi
+
+if [ -z "$MOD_LOADER" ]; then
+    echo "错误: 加载器配置为空。请在 manifest.json 或 project-config.txt 中提供 MOD_LOADER。"
+    exit 1
+fi
+if [ -z "$LOADER_VERSION" ]; then
+    echo "错误: 加载器版本为空。请在 manifest.json 或 project-config.txt 中提供 LOADER_VERSION。"
     exit 1
 fi
 
@@ -60,6 +125,19 @@ else
     exit 1
 fi
 
+echo "========== 配置确认 =========="
+echo "当前加载器: $MOD_LOADER"
+if [ "$MOD_LOADER" = "forge" ]; then
+    echo "Minecraft 版本: $MC_VERSION"
+fi
+echo "加载器版本: $LOADER_VERSION"
+echo "客户端包: $ZIP_NAME"
+read -p "确认以上加载器配置并继续解压？(y/N): " CONFIRM_LOADER
+if [[ ! "$CONFIRM_LOADER" =~ ^[Yy]$ ]]; then
+    echo "已取消，脚本退出。"
+    exit 1
+fi
+
 # 颜色输出
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -67,11 +145,6 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 echo -e "${GREEN}========== 1. 解压客户端导入包 ==========${NC}"
-if [ ! -f "$ZIP_NAME" ]; then
-    echo -e "${RED}错误: 找不到文件 $ZIP_NAME${NC}"
-    echo -e "${YELLOW}请先将客户端导入包放到当前目录，并确保文件名与 ZIP_NAME 一致。${NC}"
-    exit 1
-fi
 unzip -o "$ZIP_NAME" -d . > /dev/null
 if [ ! -d "overrides" ]; then
     echo -e "${RED}错误: 解压后未找到 overrides 目录${NC}"
@@ -139,7 +212,7 @@ echo -e "${GREEN}========== 4. 写入 server.properties ==========${NC}"
 cat > server.properties <<EOF
 server-port=25565
 online-mode=false
-motd=Chapter of Yuusha 3 - AutoDeploy
+motd=$MOTD
 EOF
 echo "server.properties 已创建。"
 

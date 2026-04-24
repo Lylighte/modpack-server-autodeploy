@@ -20,6 +20,8 @@
 ## 脚本会做什么
 - 解压客户端导入包中的 overrides 内容。
 - 按 project-config.txt 中配置下载并安装 forge 或 neoforge 服务端。
+- 先检查客户端包是否存在，再在解压前尝试读取包内 manifest.json 并应用加载器配置。
+- 若未检测到可用 manifest 加载器配置，则回退使用 project-config.txt 中的加载器配置；若最终加载器配置为空则退出。
 - 将纯客户端模组从 .jar 重命名为 .jar.disabled（禁用而非删除）。
 - 写入 server.properties。
 - 首次启动生成 eula.txt。
@@ -41,6 +43,8 @@ deploy.bat
 chmod +x deploy.sh
 ./deploy.sh
 ```
+
+提示：Linux/macOS 下若要自动解析 manifest.json，建议确保系统可用 python3。
 
 ## 注意事项
 - project-config.txt 使用 KEY=VALUE 格式，空行和 # 注释行会被忽略。
