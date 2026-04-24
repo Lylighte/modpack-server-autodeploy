@@ -1,0 +1,28 @@
+# 项目配置文件
+# 格式: KEY=VALUE
+
+# 客户端导入包文件名
+ZIP_NAME=client-import-package.zip
+
+# 服务端加载器配置
+# MOD_LOADER 可选: forge / neoforge
+MOD_LOADER=forge
+
+# Minecraft 版本（forge 需要）
+MC_VERSION=1.20.1
+
+# 加载器版本
+# forge: 仅填加载器版本号，例如 47.4.13
+# neoforge: 填完整 neoforge 版本号，例如 20.1.119
+LOADER_VERSION=47.4.13
+
+# 客户端模组禁用规则（支持通配符，可重复多行）
+CLIENT_MOD_PATTERN=oculus*.jar
+CLIENT_MOD_PATTERN=NekosEnchantedBooks*.jar
+CLIENT_MOD_PATTERN=forgeautofish*.jar
+CLIENT_MOD_PATTERN=enhanced_boss_bars*.jar
+CLIENT_MOD_PATTERN=LegendaryTooltips*.jar
+CLIENT_MOD_PATTERN=zergatul.freecam*.jar
+CLIENT_MOD_PATTERN=jecharacters*.jar
+CLIENT_MOD_PATTERN=LegendaryTooltipsPre-Prism*.jar
+CLIENT_MOD_PATTERN=ItemBorders*.jar

@@ -2,9 +2,63 @@
 
 set -e  # 出错即停止
 
-ZIP_NAME="client-import-package.zip"
-FORGE_URL="https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.13/forge-1.20.1-47.4.13-installer.jar"
-FORGE_JAR="forge-1.20.1-47.4.13-installer.jar"
+CONFIG_FILE="project-config.txt"
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "错误: 找不到项目配置文件 $CONFIG_FILE"
+    exit 1
+fi
+
+ZIP_NAME=""
+MOD_LOADER=""
+MC_VERSION=""
+LOADER_VERSION=""
+PATTERNS=()
+
+while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    if [[ -z "$line" || "$line" == \#* ]]; then
+        continue
+    fi
+
+    key="${line%%=*}"
+    value="${line#*=}"
+
+    case "$key" in
+        ZIP_NAME) ZIP_NAME="$value" ;;
+        MOD_LOADER) MOD_LOADER="$value" ;;
+        MC_VERSION) MC_VERSION="$value" ;;
+        LOADER_VERSION) LOADER_VERSION="$value" ;;
+        CLIENT_MOD_PATTERN) PATTERNS+=("$value") ;;
+    esac
+done < "$CONFIG_FILE"
+
+if [ -z "$ZIP_NAME" ] || [ -z "$MOD_LOADER" ] || [ -z "$LOADER_VERSION" ]; then
+    echo "错误: project-config.txt 中 ZIP_NAME / MOD_LOADER / LOADER_VERSION 不能为空"
+    exit 1
+fi
+if [ ${#PATTERNS[@]} -eq 0 ]; then
+    echo "错误: 至少需要一个 CLIENT_MOD_PATTERN"
+    exit 1
+fi
+
+if [ "$MOD_LOADER" = "forge" ]; then
+    if [ -z "$MC_VERSION" ]; then
+        echo "错误: 使用 forge 时，MC_VERSION 不能为空"
+        exit 1
+    fi
+    INSTALL_COORD="$MC_VERSION-$LOADER_VERSION"
+    LOADER_URL="https://maven.minecraftforge.net/net/minecraftforge/forge/$INSTALL_COORD/forge-$INSTALL_COORD-installer.jar"
+    LOADER_JAR="forge-$INSTALL_COORD-installer.jar"
+    UNIX_ARGS_PATH="libraries/net/minecraftforge/forge/$INSTALL_COORD/unix_args.txt"
+elif [ "$MOD_LOADER" = "neoforge" ]; then
+    INSTALL_COORD="$LOADER_VERSION"
+    LOADER_URL="https://maven.neoforged.net/releases/net/neoforged/neoforge/$INSTALL_COORD/neoforge-$INSTALL_COORD-installer.jar"
+    LOADER_JAR="neoforge-$INSTALL_COORD-installer.jar"
+    UNIX_ARGS_PATH="libraries/net/neoforged/neoforge/$INSTALL_COORD/unix_args.txt"
+else
+    echo "错误: MOD_LOADER 仅支持 forge 或 neoforge，当前值为 $MOD_LOADER"
+    exit 1
+fi
 
 # 颜色输出
 GREEN='\033[0;32m'
@@ -26,14 +80,14 @@ fi
 cp -rf overrides/* ./
 echo "解压完成，overrides 内容已复制到当前目录。"
 
-echo -e "${GREEN}========== 2. 下载并安装 Forge 服务端 ==========${NC}"
-if [ ! -f "$FORGE_JAR" ]; then
-    echo "正在下载 Forge 安装程序..."
-    wget -q "$FORGE_URL" -O "$FORGE_JAR"
+echo -e "${GREEN}========== 2. 下载并安装 $MOD_LOADER 服务端 ==========${NC}"
+if [ ! -f "$LOADER_JAR" ]; then
+    echo "正在下载 $MOD_LOADER 安装程序..."
+    wget -q "$LOADER_URL" -O "$LOADER_JAR"
 fi
-echo "正在安装 Forge 服务端..."
-java -jar "$FORGE_JAR" --installServer
-echo "Forge 安装完成。"
+echo "正在安装 $MOD_LOADER 服务端..."
+java -jar "$LOADER_JAR" --installServer
+echo "$MOD_LOADER 安装完成。"
 
 echo -e "${GREEN}========== 3. 禁用纯客户端及问题模组 ==========${NC}"
 if [ ! -d "mods" ]; then
@@ -42,19 +96,6 @@ if [ ! -d "mods" ]; then
 fi
 
 cd mods
-
-# 定义要匹配的模式（支持通配符）
-PATTERNS=(
-    "oculus*.jar"
-    "NekosEnchantedBooks*.jar"
-    "forgeautofish*.jar"
-    "enhanced_boss_bars*.jar"
-    "LegendaryTooltips*.jar"
-    "zergatul.freecam*.jar"
-    "jecharacters*.jar"
-    "LegendaryTooltipsPre-Prism*.jar"
-    "ItemBorders*.jar"
-)
 
 # 收集实际匹配的文件
 declare -a DELETE_FILES=()
@@ -106,8 +147,8 @@ echo -e "${GREEN}========== 5. 首次启动生成 eula.txt ==========${NC}"
 echo "正在启动服务器以生成 eula.txt ..."
 if [ -x "run.sh" ]; then
     ./run.sh --nogui
-elif [ -f "libraries/net/minecraftforge/forge/1.20.1-47.4.13/unix_args.txt" ]; then
-    java @libraries/net/minecraftforge/forge/1.20.1-47.4.13/unix_args.txt --nogui
+elif [ -f "$UNIX_ARGS_PATH" ]; then
+    java @"$UNIX_ARGS_PATH" --nogui
 else
     echo -e "${RED}错误: 找不到启动脚本，请手动运行 run.sh 或对应的 java 命令。${NC}"
     exit 1

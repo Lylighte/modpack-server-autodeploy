@@ -1,22 +1,25 @@
-# CY3-Server-AutoDeploy
+# modpack-server-autodeploy
 
-这是一个最小化管理的自动部署仓库。
+这是一个最小化管理的自动部署仓库。最初用于没提供服务端部署的整合包，如 CY3。
 
 ## 仓库范围
 仓库核心仅包含两个部署脚本：
 - deploy.bat
 - deploy.sh
+- project-config.txt
 
 其余整合包运行产物、下载内容、解压内容和本地环境文件默认由 Git 忽略。
 
 ## 使用前准备
 1. 请先自行导入客户端包（zip 文件）到仓库根目录。
 2. 默认包名为 client-import-package.zip。
-3. 如果你的文件名不同，请修改 deploy.bat 与 deploy.sh 顶部的 ZIP_NAME。
+3. 如果你的文件名不同，请将你的包重命名为 client-import-package.zip，或修改 project-config.txt 里的 ZIP_NAME。
+4. 客户端模组检测规则位于 project-config.txt 中的 CLIENT_MOD_PATTERN，可按需新增或删除。
+5. 若后续切换加载器，请在 project-config.txt 调整 MOD_LOADER（forge 或 neoforge）以及对应版本字段。
 
 ## 脚本会做什么
 - 解压客户端导入包中的 overrides 内容。
-- 下载并安装 Forge 服务端。
+- 按 project-config.txt 中配置下载并安装 forge 或 neoforge 服务端。
 - 将纯客户端模组从 .jar 重命名为 .jar.disabled（禁用而非删除）。
 - 写入 server.properties。
 - 首次启动生成 eula.txt。
@@ -40,5 +43,7 @@ chmod +x deploy.sh
 ```
 
 ## 注意事项
+- project-config.txt 使用 KEY=VALUE 格式，空行和 # 注释行会被忽略。
+- CLIENT_MOD_PATTERN 可重复多行，每行一个匹配规则，支持通配符。
 - 首次启动后，请将 eula.txt 中的 eula=false 改为 eula=true，再正式开服。
 - 重复执行部署脚本不会对同一模组禁用两次，因为 .jar.disabled 不会再匹配 .jar 规则。

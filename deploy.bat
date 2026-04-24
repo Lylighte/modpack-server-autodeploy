@@ -2,9 +2,72 @@
 chcp 65001 >nul
 setlocal enabledelayedexpansion
 
-set "ZIP_NAME=client-import-package.zip"
-set "FORGE_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.13/forge-1.20.1-47.4.13-installer.jar"
-set "FORGE_JAR=forge-1.20.1-47.4.13-installer.jar"
+set "CONFIG_FILE=project-config.txt"
+if not exist "%CONFIG_FILE%" (
+    echo 错误: 找不到项目配置文件 %CONFIG_FILE%
+    pause
+    exit /b 1
+)
+
+set "ZIP_NAME="
+set "MOD_LOADER="
+set "MC_VERSION="
+set "LOADER_VERSION="
+set "PATTERNS="
+
+for /f "usebackq eol=# tokens=1,* delims==" %%A in ("%CONFIG_FILE%") do (
+    if not "%%~A"=="" (
+        set "CFG_KEY=%%~A"
+        set "CFG_VAL=%%~B"
+        if /i "!CFG_KEY!"=="ZIP_NAME" set "ZIP_NAME=!CFG_VAL!"
+        if /i "!CFG_KEY!"=="MOD_LOADER" set "MOD_LOADER=!CFG_VAL!"
+        if /i "!CFG_KEY!"=="MC_VERSION" set "MC_VERSION=!CFG_VAL!"
+        if /i "!CFG_KEY!"=="LOADER_VERSION" set "LOADER_VERSION=!CFG_VAL!"
+        if /i "!CFG_KEY!"=="CLIENT_MOD_PATTERN" set "PATTERNS=!PATTERNS! !CFG_VAL!"
+    )
+)
+
+if "%ZIP_NAME%"=="" (
+    echo 错误: 配置项 ZIP_NAME 不能为空
+    pause
+    exit /b 1
+)
+if "%MOD_LOADER%"=="" (
+    echo 错误: 配置项 MOD_LOADER 不能为空
+    pause
+    exit /b 1
+)
+if "%LOADER_VERSION%"=="" (
+    echo 错误: 配置项 LOADER_VERSION 不能为空
+    pause
+    exit /b 1
+)
+if "%PATTERNS%"=="" (
+    echo 错误: 至少需要一个 CLIENT_MOD_PATTERN
+    pause
+    exit /b 1
+)
+
+if /i "%MOD_LOADER%"=="forge" (
+    if "%MC_VERSION%"=="" (
+        echo 错误: 使用 forge 时，配置项 MC_VERSION 不能为空
+        pause
+        exit /b 1
+    )
+    set "INSTALL_COORD=%MC_VERSION%-%LOADER_VERSION%"
+    set "LOADER_URL=https://maven.minecraftforge.net/net/minecraftforge/forge/%INSTALL_COORD%/forge-%INSTALL_COORD%-installer.jar"
+    set "LOADER_JAR=forge-%INSTALL_COORD%-installer.jar"
+    set "WIN_ARGS_PATH=libraries\net\minecraftforge\forge\%INSTALL_COORD%\win_args.txt"
+) else if /i "%MOD_LOADER%"=="neoforge" (
+    set "INSTALL_COORD=%LOADER_VERSION%"
+    set "LOADER_URL=https://maven.neoforged.net/releases/net/neoforged/neoforge/%INSTALL_COORD%/neoforge-%INSTALL_COORD%-installer.jar"
+    set "LOADER_JAR=neoforge-%INSTALL_COORD%-installer.jar"
+    set "WIN_ARGS_PATH=libraries\net\neoforged\neoforge\%INSTALL_COORD%\win_args.txt"
+) else (
+    echo 错误: MOD_LOADER 仅支持 forge 或 neoforge，当前值为 %MOD_LOADER%
+    pause
+    exit /b 1
+)
 
 echo ========== 1. 解压客户端导入包 ==========
 if not exist "%ZIP_NAME%" (
@@ -56,24 +119,24 @@ echo 解压完成，overrides 内容已复制到当前目录。
 
 :after_extract
 
-echo ========== 2. 下载并安装 Forge 服务端 ==========
-if not exist "%FORGE_JAR%" (
-    echo 正在下载 Forge 安装程序...
-    curl -L -o "%FORGE_JAR%" "%FORGE_URL%"
+echo ========== 2. 下载并安装 %MOD_LOADER% 服务端 ==========
+if not exist "%LOADER_JAR%" (
+    echo 正在下载 %MOD_LOADER% 安装程序...
+    curl -L -o "%LOADER_JAR%" "%LOADER_URL%"
     if errorlevel 1 (
         echo 下载失败，请检查网络连接
         pause
         exit /b 1
     )
 )
-echo 正在安装 Forge 服务端...
-java -jar "%FORGE_JAR%" --installServer
+echo 正在安装 %MOD_LOADER% 服务端...
+java -jar "%LOADER_JAR%" --installServer
 if errorlevel 1 (
-    echo Forge 安装失败
+    echo %MOD_LOADER% 安装失败
     pause
     exit /b 1
 )
-echo Forge 安装完成。
+echo %MOD_LOADER% 安装完成。
 
 echo ========== 3. 禁用纯客户端模组 ==========
 if not exist "mods\" (
@@ -83,9 +146,6 @@ if not exist "mods\" (
 )
 
 cd mods
-
-:: 定义要匹配的通配符列表
-set PATTERNS=oculus*.jar NekosEnchantedBooks*.jar forgeautofish*.jar enhanced_boss_bars*.jar LegendaryTooltips*.jar zergatul.freecam*.jar jecharacters*.jar LegendaryTooltipsPre-Prism*.jar ItemBorders*.jar
 
 :: 收集所有匹配的文件
 set DELETE_FILES=
@@ -137,8 +197,8 @@ echo ========== 5. 首次启动生成 eula.txt ==========
 echo 正在启动服务器以生成 eula.txt ...
 if exist "run.bat" (
     call run.bat --nogui
-) else if exist "libraries\net\minecraftforge\forge\1.20.1-47.4.13\win_args.txt" (
-    java @libraries\net\minecraftforge\forge\1.20.1-47.4.13\win_args.txt --nogui
+) else if exist "%WIN_ARGS_PATH%" (
+    java @%WIN_ARGS_PATH% --nogui
 ) else (
     echo 错误: 找不到启动脚本，请手动运行 run.bat 或对应的 java 命令。
     pause

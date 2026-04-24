@@ -7,6 +7,7 @@
 # Keep core deploy scripts
 !deploy.bat
 !deploy.sh
+!project-config.txt
 
 # Keep repository documentation
 !README.md
